@@ -1,0 +1,38 @@
+name: Sync blockAds (No Bilibili)
+
+on:
+  schedule:
+    # Run every 6 hours
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch upstream and strip Bilibili rules
+        run: python3 scripts/sync_blockads.py
+
+      - name: Commit and push if updated
+        run: |
+          if git diff --quiet -- blockAds_no_bilibili.plugin; then
+            echo "No upstream changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          UPSTREAM_DATE=$(grep -m1 '^#!date=' blockAds_no_bilibili.plugin | cut -d= -f2- || date -u +"%Y-%m-%d %H:%M:%S UTC")
+          git add blockAds_no_bilibili.plugin
+          git commit -m "chore(sync): update blockAds_no_bilibili (${UPSTREAM_DATE})"
+          git push
